@@ -47,7 +47,7 @@ make demo
 That one command:
 1. starts the API, Postgres and Grafana (`docker compose up -d --build --wait`)
 2. installs npm and pip dependencies on first use
-3. runs Newman and Playwright 5 times (`RUNS=10 make demo` for more), and after each run ingests the JUnit files as one row in `runs`
+3. runs Newman and Playwright 8 times (`RUNS=20 make demo` for more), and after each run ingests the JUnit files as one row in `runs`
 
 Then open <http://localhost:3000/d/test-results>. Anonymous viewing is on; the admin login is `admin` / `admin`.
 
@@ -71,7 +71,7 @@ Ports can be moved with `API_PORT`, `PG_PORT` (default 5433) and `GRAFANA_PORT`.
 - **Negative:** unknown id (404), non-numeric id (422), duplicate email (409), missing API key (401).
 - **Boundary:** `limit` 0/1/50, page past the end, age 17/18/120/121, name 50/51 characters, empty name, bad email, wrong type. The Newman ones are data-driven from `postman/data/create-users.csv`, one iteration per row.
 - **Known bug:** `GET /users?limit=51` should be 422 but returns 200 (BUG-101). Playwright marks it with `test.fail()`, so the suite stays green while the bug is open and goes red when the bug is fixed, which is the reminder to remove the marker.
-- **Flaky:** `GET /orders/latest` fails about 20% of the time. Both tools run it without retries, so the flakiness reaches the database instead of being hidden.
+- **Flaky:** `GET /orders/latest` fails about 25% of the time. Both tools run it without retries, so the flakiness reaches the database instead of being hidden.
 - **Not built yet:** one skipped Playwright test, so the `skipped` status shows up too.
 
 ## Data model

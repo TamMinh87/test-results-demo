@@ -6,7 +6,7 @@ services:
   api:
     build: ./api
     environment:
-      FLAKY_RATE: ${FLAKY_RATE:-0.2}
+      FLAKY_RATE: ${FLAKY_RATE:-0.25}
     ports: ["${API_PORT:-8000}:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]

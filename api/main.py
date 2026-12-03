@@ -1,7 +1,7 @@
 """Tiny in-memory API used as the system under test.
 
 Two behaviours are deliberate, so the dashboard has something real to show:
-- GET /orders/latest fails with 503 at FLAKY_RATE (default 0.2): a flaky dependency.
+- GET /orders/latest fails with 503 at FLAKY_RATE (default 0.25): a flaky dependency.
 - GET /users accepts limit up to 100 although the spec says 50: known bug BUG-101.
 """
 
@@ -14,7 +14,7 @@ import time
 from fastapi import FastAPI, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
 
-FLAKY_RATE = float(os.getenv("FLAKY_RATE", "0.2"))
+FLAKY_RATE = float(os.getenv("FLAKY_RATE", "0.25"))
 API_KEY = os.getenv("API_KEY", "demo-key")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 

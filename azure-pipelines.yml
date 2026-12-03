@@ -43,7 +43,7 @@ parameters:
   - name: flakyRate
     displayName: Failure rate of the flaky endpoint (ci only)
     type: string
-    default: '0.2'
+    default: '0.25'
   - name: ingestResults
     displayName: Store results in the results DB
     type: boolean

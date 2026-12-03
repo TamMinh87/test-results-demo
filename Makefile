@@ -1,6 +1,6 @@
 # Local workflow. `make demo` = start the stack, run the tests RUNS times, ingest each run.
 SHELL := /bin/bash
-RUNS ?= 5
+RUNS ?= 8
 BASE_URL ?= http://localhost:8000
 export BASE_URL
 export RESULTS_DB_URL ?= postgresql://results:results@localhost:$(or $(PG_PORT),5433)/test_results
