@@ -4,8 +4,9 @@ API test automation whose results go into **PostgreSQL** and show up as trends o
 
 The test reports (Newman, Playwright and k6 JUnit XML) are kept as pipeline artifacts, like most setups. They are also parsed by a small Python script and stored as rows. That makes questions like "which tests are flaky?" or "is the suite getting slower?" a SQL query instead of a hunt through old artifacts.
 
-![Grafana dashboard](docs/dashboard.png)
-<sub>Dashboard after `RUNS=12 make demo` (178 tests per run).</sub>
+![Grafana dashboard, top: run stats, pass rate per run, flaky tests](docs/dashboard.png)
+![Grafana dashboard, bottom: top 5 slowest tests, recent failures](docs/dashboard-2.png)
+<sub>Dashboard after `RUNS=12 make demo` (180 tests per run).</sub>
 
 ## Architecture
 
@@ -67,7 +68,7 @@ Ports can be moved with `API_PORT`, `PG_PORT` (default 5433) and `GRAFANA_PORT`.
 
 ## What the tests cover
 
-Each run produces **178 test results**: 125 from Newman (39 requests, plus 19 data-driven create cases) and 53 from Playwright (5 spec files).
+Each run produces **180 test results**: 126 from Newman (39 requests, plus 20 data-driven create cases) and 54 from Playwright (5 spec files). Two of them fail on every run because of open bugs, and a few more fail now and then because of the flaky endpoints, so the pass rate sits around 98-99% rather than at a suspicious 100%.
 
 - **CRUD:** create a user and fetch it back, partial update with PATCH (only the fields sent change), delete and confirm it is gone.
 - **Paging, sorting, filtering:** page 2 continues after page 1, sort by `id`/`name`/`age` in both directions, name filter (case-insensitive contains), `min_age`, a filter that matches nothing, and the same checks on orders by status.
@@ -76,7 +77,8 @@ Each run produces **178 test results**: 125 from Newman (39 requests, plus 19 da
 - **Boundary:** `limit` 0/1/50, `page` 0, age 0/-5/17/18/120/121 and 30.5, name 1/50/51 characters, empty name, emails without a domain dot or with a space. The Newman ones are data-driven from `postman/data/create-users.csv`, one iteration per row.
 - **Contract:** JSON schema of a user (no extra fields) and of the list response, the shape of 404/405/422 error bodies, malformed JSON, `X-Request-ID` echoed or generated, `/health` reports a version.
 - **Idempotency:** retrying a create with the same `Idempotency-Key` returns the same user and marks the response as replayed. Reusing the key with a different body is a 409.
-- **Known bug:** `GET /users?limit=51` should be 422 but returns 200 (BUG-101). Playwright marks it with `test.fail()`, so the suite stays green while the bug is open and goes red when the bug is fixed, which is the reminder to remove the marker.
+- **Known bug, triaged:** `GET /users?limit=51` should be 422 but returns 200 (BUG-101). Playwright marks it with `test.fail()`, so the suite stays green while the bug is open and goes red when the bug is fixed, which is the reminder to remove the marker.
+- **Open bugs, not triaged yet:** the API accepts a whitespace-only name (BUG-102, a Newman CSV row) and a PATCH with an empty body (BUG-103, Playwright). Both tests fail on every run, which is what an untriaged product bug should look like: a red build and a row in "Recent failures" until someone decides what to do with it.
 - **Flaky:** `GET /orders/latest` fails about 25% of the time, and `/reports/summary` goes over its 1 s budget about 1 call in 20. Both tools run without retries, so the flakiness reaches the database instead of being hidden.
 - **Not built yet:** one skipped Playwright test (`GET /users/export`), so the `skipped` status shows up too.
 
@@ -97,7 +99,7 @@ All panels are SQL against the tables above (`grafana/dashboards/test-results.js
 - **Pass rate per run**: passed / (passed + failed). Skipped tests are left out. One bar per run, so runs a minute apart and nightly runs both read well.
 - **Results per run**: passed / failed / skipped, stacked.
 - **Flaky tests**: tests that both passed and failed **on the same commit**. A test that fails only after a new commit is a regression, not flakiness, so grouping by commit keeps the two apart.
-- **Slowest tests (p95)**: `percentile_cont(0.95)` per test. p95 rather than average, so one slow outlier is visible without drowning the rest.
+- **Top 5 slowest tests (p95)**: `percentile_cont(0.95)` per test, the five slowest. p95 rather than average, so one slow outlier is visible without drowning the rest.
 - **Recent failures**: with the failure message and a link back to the Azure DevOps run.
 
 ## The Azure DevOps pipeline

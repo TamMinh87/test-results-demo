@@ -570,7 +570,7 @@
     },
     {
       "id": 8,
-      "title": "Slowest tests (p95)",
+      "title": "Top 5 slowest tests (p95)",
       "description": "Newman reports the request time for every assertion of a request, so its tests share a duration.",
       "type": "table",
       "datasource": {
@@ -581,7 +581,7 @@
         "x": 0,
         "y": 20,
         "w": 24,
-        "h": 9
+        "h": 7
       },
       "targets": [
         {
@@ -593,7 +593,7 @@
           "editorMode": "code",
           "rawQuery": true,
           "format": "table",
-          "rawSql": "SELECT t.suite, t.name, count(*) AS runs, round(avg(t.duration_ms)) AS \"avg ms\", round(percentile_cont(0.95) WITHIN GROUP (ORDER BY t.duration_ms)::numeric) AS \"p95 ms\", max(t.duration_ms) AS \"max ms\" FROM test_results t JOIN runs r ON r.id = t.run_id WHERE $__timeFilter(r.started_at) AND r.env IN ($env) AND t.status <> 'skipped' GROUP BY t.suite, t.name ORDER BY \"p95 ms\" DESC LIMIT 10"
+          "rawSql": "SELECT t.suite, t.name, count(*) AS runs, round(avg(t.duration_ms)) AS \"avg ms\", round(percentile_cont(0.95) WITHIN GROUP (ORDER BY t.duration_ms)::numeric) AS \"p95 ms\", max(t.duration_ms) AS \"max ms\" FROM test_results t JOIN runs r ON r.id = t.run_id WHERE $__timeFilter(r.started_at) AND r.env IN ($env) AND t.status <> 'skipped' GROUP BY t.suite, t.name ORDER BY \"p95 ms\" DESC LIMIT 5"
         }
       ],
       "fieldConfig": {
@@ -647,7 +647,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 27,
         "w": 24,
         "h": 9
       },

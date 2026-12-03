@@ -62,6 +62,14 @@ test.describe('Users API: create, read, update', () => {
     expect(res.status()).toBe(409);
   });
 
+  test('PATCH /users/:id with an empty body returns 422 (BUG-103)', async ({ request }) => {
+    // Open bug, not triaged yet: the API answers 200 and changes nothing. Unlike BUG-101 this
+    // test is not marked test.fail(), so it keeps the run red until someone looks at it.
+    const user = await createUser(request);
+    const res = await request.patch(`/users/${user.id}`, { data: {} });
+    expect(res.status()).toBe(422);
+  });
+
   test('PATCH /users/:id returns 404 for an unknown id', async ({ request }) => {
     const res = await request.patch('/users/999999', { data: { age: 30 } });
     expect(res.status()).toBe(404);

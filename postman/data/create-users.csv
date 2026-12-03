@@ -18,3 +18,4 @@ email with space,Kim,kim {uniq}@example.com,30,422
 age 0,Liam,liam.{uniq}@example.com,0,422
 negative age,Mia,mia.{uniq}@example.com,-5,422
 decimal age,Noah,noah.{uniq}@example.com,30.5,422
+whitespace-only name (BUG-102),"   ",blank.{uniq}@example.com,30,422
