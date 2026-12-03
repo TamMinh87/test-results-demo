@@ -9,3 +9,12 @@ name 51 chars (above max),NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN,to
 empty name,,empty.{uniq}@example.com,30,422
 invalid email,Frank,not-an-email,30,422
 age not a number,Gina,gina.{uniq}@example.com,abc,422
+name 1 char (min boundary),Q,q.{uniq}@example.com,25,201
+email with plus sign,Harry,harry+tag.{uniq}@example.com,40,201
+uppercase email is accepted,Iris,IRIS.{uniq}@EXAMPLE.COM,35,201
+unicode name,Zoë Åkesson,zoe.{uniq}@example.com,29,201
+email without domain dot,Jack,jack.{uniq}@example,30,422
+email with space,Kim,kim {uniq}@example.com,30,422
+age 0,Liam,liam.{uniq}@example.com,0,422
+negative age,Mia,mia.{uniq}@example.com,-5,422
+decimal age,Noah,noah.{uniq}@example.com,30.5,422

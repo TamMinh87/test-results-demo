@@ -5,7 +5,7 @@ API test automation whose results go into **PostgreSQL** and show up as trends o
 The test reports (Newman, Playwright and k6 JUnit XML) are kept as pipeline artifacts, like most setups. They are also parsed by a small Python script and stored as rows. That makes questions like "which tests are flaky?" or "is the suite getting slower?" a SQL query instead of a hunt through old artifacts.
 
 ![Grafana dashboard](docs/dashboard.png)
-<sub>Dashboard after `make demo`. Replace with a screenshot of your own run.</sub>
+<sub>Dashboard after `RUNS=12 make demo` (178 tests per run).</sub>
 
 ## Architecture
 
@@ -26,7 +26,7 @@ The test reports (Newman, Playwright and k6 JUnit XML) are kept as pipeline arti
 
 | Folder | What it is |
 | --- | --- |
-| `api/` | Small FastAPI app used as the system under test. It has one deliberately flaky endpoint (`/orders/latest`, fails at `FLAKY_RATE`), one slow one (`/reports/summary`) and one planted bug (BUG-101). |
+| `api/` | Small FastAPI app used as the system under test: users (paging, sorting, filtering, PATCH, admin/viewer roles, idempotent create), orders and a report. It has one deliberately flaky endpoint (`/orders/latest`, fails at `FLAKY_RATE`), one slow endpoint that now and then misses its 1 s budget (`/reports/summary`) and one planted bug (BUG-101). |
 | `postman/` | Postman collection, environment, and a CSV data file for data-driven boundary tests. |
 | `scripts/run-newman.sh` | Runs the collection with the JUnit and htmlextra reporters. |
 | `playwright/` | Playwright API tests in TypeScript (no browser needed), JUnit and HTML reporters. |
@@ -67,12 +67,18 @@ Ports can be moved with `API_PORT`, `PG_PORT` (default 5433) and `GRAFANA_PORT`.
 
 ## What the tests cover
 
-- **Positive:** list, get, create, then fetch the created user.
-- **Negative:** unknown id (404), non-numeric id (422), duplicate email (409), missing API key (401).
-- **Boundary:** `limit` 0/1/50, page past the end, age 17/18/120/121, name 50/51 characters, empty name, bad email, wrong type. The Newman ones are data-driven from `postman/data/create-users.csv`, one iteration per row.
+Each run produces **178 test results**: 125 from Newman (39 requests, plus 19 data-driven create cases) and 53 from Playwright (5 spec files).
+
+- **CRUD:** create a user and fetch it back, partial update with PATCH (only the fields sent change), delete and confirm it is gone.
+- **Paging, sorting, filtering:** page 2 continues after page 1, sort by `id`/`name`/`age` in both directions, name filter (case-insensitive contains), `min_age`, a filter that matches nothing, and the same checks on orders by status.
+- **Auth and roles:** no key or an unknown key (401), the viewer role (403), the admin role (204).
+- **Negative:** unknown user or order (404), non-numeric id, unsupported sort field, unknown order status (422), duplicate email on create and on update (409, ignoring case), a missing required field.
+- **Boundary:** `limit` 0/1/50, `page` 0, age 0/-5/17/18/120/121 and 30.5, name 1/50/51 characters, empty name, emails without a domain dot or with a space. The Newman ones are data-driven from `postman/data/create-users.csv`, one iteration per row.
+- **Contract:** JSON schema of a user (no extra fields) and of the list response, the shape of 404/405/422 error bodies, malformed JSON, `X-Request-ID` echoed or generated, `/health` reports a version.
+- **Idempotency:** retrying a create with the same `Idempotency-Key` returns the same user and marks the response as replayed. Reusing the key with a different body is a 409.
 - **Known bug:** `GET /users?limit=51` should be 422 but returns 200 (BUG-101). Playwright marks it with `test.fail()`, so the suite stays green while the bug is open and goes red when the bug is fixed, which is the reminder to remove the marker.
-- **Flaky:** `GET /orders/latest` fails about 25% of the time. Both tools run it without retries, so the flakiness reaches the database instead of being hidden.
-- **Not built yet:** one skipped Playwright test, so the `skipped` status shows up too.
+- **Flaky:** `GET /orders/latest` fails about 25% of the time, and `/reports/summary` goes over its 1 s budget about 1 call in 20. Both tools run without retries, so the flakiness reaches the database instead of being hidden.
+- **Not built yet:** one skipped Playwright test (`GET /users/export`), so the `skipped` status shows up too.
 
 ## Data model
 
@@ -130,5 +136,7 @@ All panels are SQL against the tables above (`grafana/dashboards/test-results.js
 **Read-only Grafana user.** Grafana connects as `grafana_reader` with `SELECT` only, so a dashboard query can't change the results.
 
 **Provisioning as code.** The datasource and dashboard are YAML/JSON in the repo. `docker compose up` produces the same dashboard on any machine, and dashboard changes go through review like any other code.
+
+**Why not ReportPortal?** [ReportPortal](https://reportportal.io) is an open-source tool that gives run history, flaky-test tracking and ML-assisted failure analysis out of the box. The cost is running several services (API, UI, analyzer, OpenSearch/Elasticsearch, RabbitMQ and its own Postgres) and handing the data model to the tool. Postgres plus Grafana is lighter, every query is visible SQL, and the same Grafana can sit next to the team's other dashboards. ReportPortal is a good choice when a team wants a ready-made UI and a triage workflow (marking failures as product bug, test bug or environment issue) more than it wants control over the data.
 
 **Known limits.** Newman's JUnit report gives every assertion of a request the same duration (the request time), so its "slowest tests" rows come in groups. Suite names come from each tool (Newman folder/request name, Playwright file name). Data-driven Newman cases carry the CSV `case` column in the test name, so each row is tracked as its own test.

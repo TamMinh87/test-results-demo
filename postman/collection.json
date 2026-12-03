@@ -28,13 +28,75 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('body says ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                  "pm.test('body says ok', () => pm.expect(pm.response.json().status).to.eql('ok'));",
+                  "pm.test('reports a version', () => pm.expect(pm.response.json().version).to.match(/^\\d+\\.\\d+\\.\\d+$/));",
+                  "pm.test('echoes X-Request-ID', () => pm.expect(pm.response.headers.get('X-Request-ID')).to.eql('newman-health-check'));"
                 ]
               }
             }
           ],
           "request": {
             "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-ID",
+                "value": "newman-health-check"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown route",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error body has detail', () => pm.expect(pm.response.json()).to.have.property('detail'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/does-not-exist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "does-not-exist"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Wrong method",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 405', () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/health",
@@ -224,6 +286,298 @@
           }
         },
         {
+          "name": "List users - page 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('starts after the first page', () => pm.expect(pm.response.json().data[0].id).to.eql(6));",
+                  "pm.test('echoes page and limit', () => pm.expect(pm.response.json()).to.include({ page: 2, limit: 5 }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?page=2&limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users - page=0 (below min)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?page=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users - sort by age descending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ages = pm.response.json().data.map((u) => u.age);",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ages are in descending order', () => pm.expect(ages).to.eql([...ages].sort((a, b) => b - a)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?sort=-age&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "-age"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users - sort by name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const names = pm.response.json().data.map((u) => u.name);",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('names are in ascending order', () => pm.expect(names).to.eql([...names].sort()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?sort=name&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "name"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users - unsupported sort field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('names the bad query parameter', () => pm.expect(pm.response.json().detail[0].loc).to.eql(['query', 'sort']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?sort=email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "email"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users - filter by name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const users = pm.response.json().data;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('finds at least one user', () => pm.expect(users).to.not.be.empty);",
+                  "pm.test('every name matches, ignoring case', () => users.forEach((u) => pm.expect(u.name.toLowerCase()).to.include('seed user 1')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?name=seed%20user%201",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "seed%20user%201"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users - filter by min_age",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('every user is at least 30', () => pm.response.json().data.forEach((u) => pm.expect(u.age).to.be.at.least(30)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?min_age=30&limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "min_age",
+                  "value": "30"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List users - filter with no match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('total is 0', () => pm.expect(pm.response.json().total).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users?name=nobody-has-this-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "nobody-has-this-name"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Get user - existing",
           "event": [
             {
@@ -232,7 +586,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('returns user 1', () => pm.expect(pm.response.json().id).to.eql(1));"
+                  "pm.test('returns user 1', () => pm.expect(pm.response.json().id).to.eql(1));",
+                  "pm.test('matches user schema', () => pm.response.to.have.jsonSchema({",
+                  "  type: 'object',",
+                  "  required: ['id', 'name', 'email', 'age'],",
+                  "  additionalProperties: false,",
+                  "  properties: { id: { type: 'integer' }, name: { type: 'string' }, email: { type: 'string', format: 'email' }, age: { type: 'integer' } },",
+                  "}));"
                 ]
               }
             }
@@ -366,6 +726,220 @@
           }
         },
         {
+          "name": "Create user - idempotent retry",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Send the same request twice with one Idempotency-Key: the retry must not create a second user.",
+                  "const key = `newman-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;",
+                  "const body = JSON.stringify({ name: 'Idempotent', email: `${key}@example.com`, age: 30 });",
+                  "pm.variables.set('idemKey', key);",
+                  "pm.variables.set('idemBody', body);",
+                  "pm.sendRequest({",
+                  "  url: pm.environment.get('baseUrl') + '/users',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json', 'Idempotency-Key': key },",
+                  "  body: { mode: 'raw', raw: body },",
+                  "}, (err, res) => pm.variables.set('firstId', res.json().id));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('returns the user from the first call', () => pm.expect(pm.response.json().id).to.eql(pm.variables.get('firstId')));",
+                  "pm.test('marks the response as replayed', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{idemBody}}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update user - change age",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Create a user to work on, so the test does not depend on seed data.",
+                  "const email = `fixture.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;",
+                  "pm.variables.set('fixtureEmail', email);",
+                  "pm.sendRequest({",
+                  "  url: pm.environment.get('baseUrl') + '/users',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ name: 'Fixture', email, age: 30 }) },",
+                  "}, (err, res) => {",
+                  "  if (err) throw err;",
+                  "  pm.variables.set('fixtureId', res.json().id);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('age is updated', () => pm.expect(pm.response.json().age).to.eql(45));",
+                  "pm.test('other fields are unchanged', () => pm.expect(pm.response.json().name).to.eql('Fixture'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"age\": 45 }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/{{fixtureId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{fixtureId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update user - age 17 (below min)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Create a user to work on, so the test does not depend on seed data.",
+                  "const email = `fixture.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;",
+                  "pm.variables.set('fixtureEmail', email);",
+                  "pm.sendRequest({",
+                  "  url: pm.environment.get('baseUrl') + '/users',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ name: 'Fixture', email, age: 30 }) },",
+                  "}, (err, res) => {",
+                  "  if (err) throw err;",
+                  "  pm.variables.set('fixtureId', res.json().id);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"age\": 17 }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/{{fixtureId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{fixtureId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update user - not found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"age\": 30 }"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "999999"
+              ]
+            }
+          }
+        },
+        {
           "name": "Delete user - no API key",
           "event": [
             {
@@ -389,6 +963,73 @@
               "path": [
                 "users",
                 "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete user - viewer role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('explains the missing role', () => pm.expect(pm.response.json().detail).to.eql('Admin role required'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{viewerKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete user - not found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "999999"
               ]
             }
           }
@@ -483,6 +1124,104 @@
               ]
             }
           }
+        },
+        {
+          "name": "List orders - filter by status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const orders = pm.response.json().data;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only shipped orders', () => orders.forEach((o) => pm.expect(o.status).to.eql('shipped')));",
+                  "pm.test('total matches the list', () => pm.expect(pm.response.json().total).to.eql(orders.length));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders?status=shipped",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "shipped"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List orders - unknown status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders?status=lost",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "lost"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get order - not found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('explains why', () => pm.expect(pm.response.json().detail).to.eql('Order not found'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/9",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "9"
+              ]
+            }
+          }
         }
       ]
     },
@@ -497,7 +1236,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                  "// Usually 0.3-0.6 s, sometimes just over 1 s: the collection-level 1000 ms check catches it.",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('counts users and orders', () => pm.expect(pm.response.json()).to.have.all.keys('users', 'orders'));"
                 ]
               }
             }
