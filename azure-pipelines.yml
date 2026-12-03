@@ -1,0 +1,188 @@
+# API tests -> JUnit XML -> Azure DevOps test tab + PostgreSQL results DB -> Grafana.
+#
+# Runs nightly on a schedule, on every push to main, and on demand ("Run pipeline")
+# with the parameters below. Scheduled and push runs use the parameter defaults.
+
+name: $(Date:yyyyMMdd)$(Rev:.r)
+
+trigger:
+  branches:
+    include: [main]
+  paths:
+    exclude: [README.md, docs/*]
+
+pr: none
+
+schedules:
+  - cron: '0 2 * * 1-5'            # 02:00 UTC, Monday to Friday
+    displayName: Nightly regression
+    branches:
+      include: [main]
+    always: true                    # run even with no new commits: that is how flakiness shows up
+
+parameters:
+  - name: targetEnv
+    displayName: Target environment
+    type: string
+    default: ci
+    values:
+      - ci         # start the API in a container on the agent
+      - staging    # test an already deployed environment
+  - name: runNewman
+    displayName: Run the Postman collection (Newman)
+    type: boolean
+    default: true
+  - name: runPlaywright
+    displayName: Run the Playwright API tests
+    type: boolean
+    default: true
+  - name: runK6
+    displayName: Run the k6 smoke load test
+    type: boolean
+    default: false
+  - name: flakyRate
+    displayName: Failure rate of the flaky endpoint (ci only)
+    type: string
+    default: '0.2'
+  - name: ingestResults
+    displayName: Store results in the results DB
+    type: boolean
+    default: true
+
+variables:
+  - name: nodeVersion
+    value: '22.x'
+  - name: pythonVersion
+    value: '3.12'
+  - name: npm_config_cache
+    value: $(Pipeline.Workspace)/.npm
+  - ${{ if eq(parameters.targetEnv, 'ci') }}:
+      - name: baseUrl
+        value: http://localhost:8000
+  - ${{ if eq(parameters.targetEnv, 'staging') }}:
+      - name: baseUrl
+        value: https://staging.example.invalid    # replace with the real staging URL
+  # Variable group holding RESULTS_DB_URL (a secret). Only needed when results are stored.
+  - ${{ if parameters.ingestResults }}:
+      - group: test-results-db
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  # ---------------------------------------------------------------- install + static checks
+  - stage: Build
+    displayName: Install and unit test
+    jobs:
+      - job: Build
+        steps:
+          - template: pipelines/templates/setup.yml
+            parameters:
+              python: true
+          - script: npm run typecheck
+            displayName: Typecheck Playwright tests
+          - script: python scripts/validate_pipeline.py azure-pipelines.yml pipelines/templates/*.yml
+            displayName: Validate pipeline YAML against the Azure schema
+          - script: python -m pytest ingest/tests --junitxml=results/pytest.xml
+            displayName: Unit test the JUnit parser
+          - task: PublishTestResults@2
+            displayName: Publish unit test results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: results/pytest.xml
+              testRunTitle: Ingest unit tests
+
+  # ---------------------------------------------------------------- API and load tests
+  - stage: Test
+    displayName: API tests (${{ parameters.targetEnv }})
+    dependsOn: Build
+    jobs:
+      - ${{ if parameters.runNewman }}:
+          - job: Newman
+            steps:
+              - template: pipelines/templates/setup.yml
+              - ${{ if eq(parameters.targetEnv, 'ci') }}:
+                  - template: pipelines/templates/start-api.yml
+                    parameters:
+                      flakyRate: ${{ parameters.flakyRate }}
+              - script: bash scripts/run-newman.sh
+                displayName: Run Postman collection
+                env:
+                  BASE_URL: $(baseUrl)
+              - template: pipelines/templates/publish-results.yml
+                parameters:
+                  name: newman
+                  title: Newman (${{ parameters.targetEnv }})
+                  junit: results/newman-*.xml
+                  report: reports/newman
+
+      - ${{ if parameters.runPlaywright }}:
+          - job: Playwright
+            steps:
+              - template: pipelines/templates/setup.yml
+              - ${{ if eq(parameters.targetEnv, 'ci') }}:
+                  - template: pipelines/templates/start-api.yml
+                    parameters:
+                      flakyRate: ${{ parameters.flakyRate }}
+              - script: npx playwright test
+                displayName: Run Playwright API tests
+                env:
+                  BASE_URL: $(baseUrl)
+                  CI: 'true'
+              - template: pipelines/templates/publish-results.yml
+                parameters:
+                  name: playwright
+                  title: Playwright (${{ parameters.targetEnv }})
+                  junit: results/playwright.xml
+                  report: reports/playwright
+
+      - ${{ if parameters.runK6 }}:
+          - job: k6
+            displayName: k6 smoke load test
+            steps:
+              - ${{ if eq(parameters.targetEnv, 'ci') }}:
+                  - template: pipelines/templates/start-api.yml
+                    parameters:
+                      flakyRate: ${{ parameters.flakyRate }}
+              - script: |
+                  mkdir -p results
+                  docker run --rm --network host --user "$(id -u):$(id -g)" \
+                    -v "$PWD:/work" -w /work -e BASE_URL="$(baseUrl)" \
+                    grafana/k6:0.55.0 run load/smoke.js
+                displayName: Run k6 smoke test
+              - template: pipelines/templates/publish-results.yml
+                parameters:
+                  name: k6
+                  title: k6 smoke (${{ parameters.targetEnv }})
+                  junit: results/k6.xml
+
+  # ---------------------------------------------------------------- results DB
+  - ${{ if parameters.ingestResults }}:
+      - stage: Ingest
+        displayName: Store results for Grafana
+        dependsOn: Test
+        # Failed tests are exactly what we want to store, so run unless the Test stage never ran.
+        condition: in(dependencies.Test.result, 'Succeeded', 'SucceededWithIssues', 'Failed')
+        jobs:
+          - job: Ingest
+            steps:
+              - download: current
+                patterns: 'junit-*/*.xml'
+                displayName: Download JUnit artifacts
+              - task: UsePythonVersion@0
+                inputs:
+                  versionSpec: $(pythonVersion)
+              - script: pip install -r ingest/requirements.txt
+                displayName: Install ingest dependencies
+              - script: >
+                  python -m ingest
+                  --pipeline "$(Build.DefinitionName)"
+                  --branch "$(Build.SourceBranchName)"
+                  --commit "$(Build.SourceVersion)"
+                  --env "${{ parameters.targetEnv }}"
+                  --build-url "$(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)"
+                  $(Pipeline.Workspace)/junit-*/*.xml
+                displayName: Write results to PostgreSQL
+                env:
+                  RESULTS_DB_URL: $(RESULTS_DB_URL)   # secrets are not exposed to scripts unless mapped

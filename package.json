@@ -1,0 +1,17 @@
+{
+  "name": "test-results-demo",
+  "private": true,
+  "description": "API tests -> JUnit -> PostgreSQL -> Grafana, run by Azure DevOps",
+  "scripts": {
+    "test:newman": "bash scripts/run-newman.sh",
+    "test:playwright": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@types/node": "22.10.2",
+    "newman": "6.2.1",
+    "newman-reporter-htmlextra": "1.23.1",
+    "typescript": "5.7.2"
+  }
+}

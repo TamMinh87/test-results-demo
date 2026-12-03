@@ -1,0 +1,52 @@
+# Local stack: the API under test, the results database and Grafana.
+# Host ports can be changed with API_PORT / PG_PORT / GRAFANA_PORT.
+name: test-results-demo
+
+services:
+  api:
+    build: ./api
+    environment:
+      FLAKY_RATE: ${FLAKY_RATE:-0.2}
+    ports: ["${API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      retries: 10
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: results
+      POSTGRES_PASSWORD: results
+      POSTGRES_DB: test_results
+    ports: ["${PG_PORT:-5433}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./ingest/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/02-grafana-reader.sql:/docker-entrypoint-initdb.d/02-grafana-reader.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "results", "-d", "test_results"]
+      interval: 3s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"        # demo only: view dashboards without logging in
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/test-results.json
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  pgdata:

@@ -1,0 +1,17 @@
+# Build and start the API under test in a container on the agent, then wait for /health.
+parameters:
+  - name: flakyRate
+    type: string
+    default: '0.2'
+
+steps:
+  - script: |
+      docker build -t test-target ./api
+      docker run -d --name test-target -p 8000:8000 -e FLAKY_RATE=${{ parameters.flakyRate }} test-target
+      for i in $(seq 1 30); do
+        curl -sf http://localhost:8000/health && exit 0
+        sleep 1
+      done
+      docker logs test-target
+      exit 1
+    displayName: Start API under test

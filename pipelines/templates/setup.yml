@@ -1,0 +1,26 @@
+# Install Node dependencies (with an npm cache) and, optionally, the Python dev dependencies.
+parameters:
+  - name: python
+    type: boolean
+    default: false
+
+steps:
+  - task: NodeTool@0
+    displayName: Use Node $(nodeVersion)
+    inputs:
+      versionSpec: $(nodeVersion)
+  - task: Cache@2
+    displayName: Cache npm
+    inputs:
+      key: 'npm | "$(Agent.OS)" | package-lock.json'
+      restoreKeys: 'npm | "$(Agent.OS)"'
+      path: $(npm_config_cache)
+  - script: npm ci --no-audit --no-fund
+    displayName: npm ci
+  - ${{ if parameters.python }}:
+      - task: UsePythonVersion@0
+        displayName: Use Python $(pythonVersion)
+        inputs:
+          versionSpec: $(pythonVersion)
+      - script: pip install -r requirements-dev.txt
+        displayName: pip install

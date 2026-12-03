@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: TestResults
+    uid: test-results-pg
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: grafana_reader          # read-only role from db/02-grafana-reader.sql
+    secureJsonData:
+      password: grafana_reader
+    jsonData:
+      database: test_results
+      sslmode: disable
+      postgresVersion: 1600
+    isDefault: true
+    editable: false

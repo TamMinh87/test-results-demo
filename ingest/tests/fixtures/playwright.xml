@@ -1,0 +1,21 @@
+<testsuites id="" name="" tests="4" failures="0" skipped="1" errors="1" time="1.25">
+<testsuite name="users.spec.ts" timestamp="2026-12-01T02:01:00.000Z" hostname="api" tests="3" failures="0" skipped="1" time="0.8" errors="1">
+<testcase name="Users API › GET /users returns the first page of 10" classname="users.spec.ts" time="0.03">
+</testcase>
+<testcase name="Users API › POST /users creates a user that can be fetched" classname="users.spec.ts" time="0.77">
+<error message="connect ECONNREFUSED 127.0.0.1:8000" type="Error"/>
+</testcase>
+<testcase name="Users API › PATCH /users/:id updates the email" classname="users.spec.ts" time="0">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+<testsuite name="orders.spec.ts" timestamp="2026-12-01T02:01:00.500Z" hostname="api" tests="1" failures="0" skipped="0" time="0.45" errors="0">
+<testcase name="Orders and reports API › GET /reports/summary answers within 1 second" classname="orders.spec.ts" time="0.45">
+</testcase>
+</testsuite>
+</testsuites>

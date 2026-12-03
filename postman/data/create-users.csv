@@ -1,0 +1,11 @@
+case,name,email,age,expectedStatus
+valid user,Alice,alice.{uniq}@example.com,30,201
+age 18 (min boundary),Bob,bob.{uniq}@example.com,18,201
+age 120 (max boundary),Carol,carol.{uniq}@example.com,120,201
+age 17 (below min),Dan,dan.{uniq}@example.com,17,422
+age 121 (above max),Eve,eve.{uniq}@example.com,121,422
+name 50 chars (max boundary),NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN,long.{uniq}@example.com,30,201
+name 51 chars (above max),NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN,toolong.{uniq}@example.com,30,422
+empty name,,empty.{uniq}@example.com,30,422
+invalid email,Frank,not-an-email,30,422
+age not a number,Gina,gina.{uniq}@example.com,abc,422

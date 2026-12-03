@@ -1,0 +1,34 @@
+# Publish JUnit XML to the Tests tab, keep the XML as an artifact for the Ingest stage,
+# and publish the HTML report. All steps run even when tests failed.
+parameters:
+  - name: name
+    type: string
+  - name: title
+    type: string
+  - name: junit
+    type: string
+  - name: report
+    type: string
+    default: ''
+
+steps:
+  - task: PublishTestResults@2
+    displayName: Publish ${{ parameters.name }} test results
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: ${{ parameters.junit }}
+      testRunTitle: ${{ parameters.title }}
+  - task: PublishPipelineArtifact@1
+    displayName: Keep JUnit XML for ingest
+    condition: succeededOrFailed()
+    inputs:
+      targetPath: results
+      artifact: junit-${{ parameters.name }}
+  - ${{ if ne(parameters.report, '') }}:
+      - task: PublishPipelineArtifact@1
+        displayName: Publish HTML report
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: ${{ parameters.report }}
+          artifact: report-${{ parameters.name }}
